@@ -82,7 +82,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.chip:focus-visi
 .mini .md.t{outline:2px solid var(--lake);outline-offset:-2px}
 .mini .md.w{color:var(--mut)}
 .mini .cnt{font-size:13px;color:var(--mut);margin-top:6px}
-@media(max-width:600px){.hn{font-size:0;height:4px;background:var(--red);border-radius:2px;margin:0 3px;opacity:.6}.day{min-height:64px;padding:3px 2px}.chip{padding:0;height:9px;color:transparent!important;font-size:0}.num{font-size:13px}.calbar h2{font-size:20px;width:100%}.calbar button{padding:0 11px}}
+@media(max-width:600px){.hn{font-size:0;height:4px;background:var(--red);border-radius:2px;margin:0 3px;opacity:.6}.day{min-height:64px;padding:3px 2px}.chip{padding:1px 3px;font-size:13px;border-radius:4px;text-overflow:clip}.cpx{display:none}.usd{font-size:13px;padding:1px 4px}.num{padding-left:2px}.num{font-size:13px}.calbar h2{font-size:20px;width:100%}.calbar button{padding:0 11px}}
 </style>
 <section class="cal" aria-label="Kalenteri">
   <div class="calbar">
@@ -235,7 +235,7 @@ function renderMonth(){
     if(i===35&&d.getMonth()!==view.getMonth())break;
     const on=onDay(k);
     const sel=s&&(e?(k>=s&&k<=e):k===s);
-    const chips=on.slice(0,3).map(b=>{const lead=b.start===k||i%7===0;return `<div class="chip${b.paid?' paid':''}${lead?'':' cont'}" data-id="${esc(b.id)}" tabindex="0" role="button" title="${esc(b.name)} ${fmt(b.start)}–${fmt(b.end)}${b.paid?' (maksullinen)':''}">${b.paid?'$ ':''}${esc(b.name)}</div>`}).join('');
+    const chips=on.slice(0,3).map(b=>{return `<div class="chip${b.paid?' paid':''}" data-id="${esc(b.id)}" tabindex="0" role="button" title="${esc(b.name)} ${fmt(b.start)}–${fmt(b.end)}${b.paid?' (maksullinen)':''}">${b.paid?'<span class="cpx">$ </span>':''}${esc(b.name)}</div>`}).join('');
     const hol=holOf(k);
     h+=`<div class="day${hol?' hol':''}${d.getMonth()!==view.getMonth()?' out':''}${k===todayS?' today':''}${sel?' sel':''}" data-d="${k}" role="button" tabindex="0" aria-label="${d.getDate()}. ${MONTHS[d.getMonth()]}${hol?', '+esc(hol):''}${on.length?', varattu: '+esc(on.map(b=>b.name).join(', ')):''}"><span class="num"><span>${d.getDate()}</span>${on.some(b=>b.paid)?'<span class="usd">$</span>':''}</span>${hol?`<span class="hn" title="${esc(hol)}">${esc(hol)}</span>`:''}${chips}${on.length>3?`<span class="more">+${on.length-3}</span>`:''}</div>`;
   }
