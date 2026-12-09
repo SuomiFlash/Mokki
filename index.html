@@ -58,7 +58,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.chip:focus-visi
 .day.out{opacity:.4}
 .day.today{border-color:var(--lake)}
 .day.sel{border-color:var(--red);background:light-dark(#fdeceb,#2a1816)}
-.num{font-weight:700;font-size:14px;padding-left:3px}
+.num{font-weight:700;font-size:14px;padding-left:3px;display:flex;justify-content:space-between;align-items:center}
+.usd{background:var(--paid);color:#fff;border-radius:999px;font-size:13px;line-height:1;padding:3px 6px;font-weight:800}
 .chip{font-size:13px;line-height:1.25;border-radius:6px;padding:3px 6px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;background:var(--unpaid);cursor:pointer}
 .chip.paid{background:var(--paid)}
 .chip.cont{color:transparent}
@@ -93,8 +94,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.chip:focus-visi
   <div id="monthView"><div class="grid" id="grid"></div></div>
   <div id="yearView" class="year" hidden></div>
   <div class="legend">
-    <span><i style="background:var(--unpaid)"></i>Varattu, maksamatta</span>
-    <span><i style="background:var(--paid)"></i>$ Maksettu</span>
+    <span><i style="background:var(--unpaid)"></i>Varattu</span>
+    <span><i style="background:var(--paid)"></i>$ Maksullinen vieras</span>
     <span id="hint">Napauta päivää: ensin tulopäivä, sitten lähtöpäivä. Napauta varausta muokataksesi sitä.</span>
   </div>
 </section>
@@ -142,14 +143,14 @@ textarea{min-height:70px;resize:vertical}
       <label for="name">Nimi</label>
       <input id="name" maxlength="40" required placeholder="Esim. Virtaset">
       <div class="two">
-        <div><label for="start">Tulopäivä</label><input id="start" type="date" required></div>
-        <div><label for="end">Lähtöpäivä</label><input id="end" type="date" required></div>
+        <div><label for="start">Tulopäivä (pp/kk/vvvv)</label><input id="start" inputmode="numeric" placeholder="pp/kk/vvvv" maxlength="10" required></div>
+        <div><label for="end">Lähtöpäivä (pp/kk/vvvv)</label><input id="end" inputmode="numeric" placeholder="pp/kk/vvvv" maxlength="10" required></div>
       </div>
       <label for="guests">Henkilömäärä</label>
       <input id="guests" type="number" min="1" max="30" value="2">
       <label for="note">Lisätieto</label>
       <textarea id="note" maxlength="300" placeholder="Esim. saunan lämmitys, avainten vaihto…"></textarea>
-      <label class="check" for="paid"><input type="checkbox" id="paid"> $ Maksettu</label>
+      <label class="check" for="paid"><input type="checkbox" id="paid"> $ Maksullinen vieras</label>
       <button class="primary" id="save" type="submit">Tallenna varaus</button>
       <div class="fbtns" id="ebtns" hidden>
         <button type="button" id="cancel">Peruuta muokkaus</button>
@@ -160,12 +161,7 @@ textarea{min-height:70px;resize:vertical}
   </section>
   <section class="panel" aria-labelledby="lh">
     <div class="lhead">
-      <h2 id="lh">Varaukset</h2>
-      <div class="seg tabs" role="group" aria-label="Suodatus">
-        <button data-f="up" aria-pressed="true">Tulevat</button>
-        <button data-f="unpaid" aria-pressed="false">Maksamatta</button>
-        <button data-f="all" aria-pressed="false">Kaikki</button>
-      </div>
+      <h2 id="lh">Tulevat varaukset</h2>
     </div>
     <div class="sum" id="sum"></div>
     <div id="list"><div class="empty">Ladataan varauksia…</div></div>
@@ -185,33 +181,37 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
-const fmt=s=>{const d=parse(s);return d.getDate()+'.'+(d.getMonth()+1)+'.'};
-const fmtY=s=>fmt(s)+parse(s).getFullYear();
+const dmy=s=>s?s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4):'';
+const fromDmy=v=>{const m=String(v).trim().match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);if(!m)return'';const d=new Date(+m[3],+m[2]-1,+m[1]);return d.getMonth()===+m[2]-1&&d.getDate()===+m[1]?ymd(d):''};
+const S=()=>fromDmy($('start').value),E=()=>fromDmy($('end').value);
+const fmt=s=>s.slice(8,10)+'/'+s.slice(5,7);
+const fmtY=dmy;
 const nights=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+const span=(a,b)=>{const n=nights(a,b);return n?n+(n===1?' yö':' yötä'):'päiväkäynti'};
 const MONTHS=['tammikuu','helmikuu','maaliskuu','huhtikuu','toukokuu','kesäkuu','heinäkuu','elokuu','syyskuu','lokakuu','marraskuu','joulukuu'];
 const WD=['ma','ti','ke','to','pe','la','su'];
 
 const todayS=ymd(new Date());
 let view=new Date();view.setDate(1);
-let mode='month',filter='up';
+let mode='month';
 let items=[];let editId=null;let pick=0;let armed=null;let busy=false;
 
 function setStat(t,cls){$('stat').textContent=t;$('dot').className='dot '+(cls||'')}
 function msg(t,cls){$('msg').textContent=t;$('msg').className='msg '+(cls||'')}
-const onDay=k=>items.filter(b=>b.start<=k&&k<b.end);
+const onDay=k=>items.filter(b=>b.start<=k&&k<=b.end);
 
 function renderMonth(){
   $('month').textContent=MONTHS[view.getMonth()]+' '+view.getFullYear();
   const off=(view.getDay()+6)%7;const start=new Date(view);start.setDate(1-off);
-  const s=$('start').value,e=$('end').value;
+  const s=S(),e=E();
   let h=WD.map(w=>`<div class="wd">${w}</div>`).join('');
   for(let i=0;i<42;i++){
     const d=new Date(start);d.setDate(start.getDate()+i);const k=ymd(d);
     if(i===35&&d.getMonth()!==view.getMonth())break;
     const on=onDay(k);
-    const sel=s&&(e?(k>=s&&k<e):k===s);
-    const chips=on.slice(0,3).map(b=>{const lead=b.start===k||i%7===0;return `<div class="chip${b.paid?' paid':''}${lead?'':' cont'}" data-id="${esc(b.id)}" tabindex="0" role="button" title="${esc(b.name)} ${fmt(b.start)}–${fmt(b.end)}${b.paid?' (maksettu)':''}">${b.paid?'$ ':''}${esc(b.name)}</div>`}).join('');
-    h+=`<div class="day${d.getMonth()!==view.getMonth()?' out':''}${k===todayS?' today':''}${sel?' sel':''}" data-d="${k}" role="button" tabindex="0" aria-label="${d.getDate()}. ${MONTHS[d.getMonth()]}${on.length?', varattu: '+esc(on.map(b=>b.name).join(', ')):''}"><span class="num">${d.getDate()}</span>${chips}${on.length>3?`<span class="more">+${on.length-3}</span>`:''}</div>`;
+    const sel=s&&(e?(k>=s&&k<=e):k===s);
+    const chips=on.slice(0,3).map(b=>{const lead=b.start===k||i%7===0;return `<div class="chip${b.paid?' paid':''}${lead?'':' cont'}" data-id="${esc(b.id)}" tabindex="0" role="button" title="${esc(b.name)} ${fmt(b.start)}–${fmt(b.end)}${b.paid?' (maksullinen)':''}">${b.paid?'$ ':''}${esc(b.name)}</div>`}).join('');
+    h+=`<div class="day${d.getMonth()!==view.getMonth()?' out':''}${k===todayS?' today':''}${sel?' sel':''}" data-d="${k}" role="button" tabindex="0" aria-label="${d.getDate()}. ${MONTHS[d.getMonth()]}${on.length?', varattu: '+esc(on.map(b=>b.name).join(', ')):''}"><span class="num">${d.getDate()}${on.some(b=>b.paid)?'<span class="usd">$</span>':''}</span>${chips}${on.length>3?`<span class="more">+${on.length-3}</span>`:''}</div>`;
   }
   $('grid').innerHTML=h;
 }
@@ -240,21 +240,17 @@ function renderCal(){
 }
 
 function renderList(){
-  let list=items.slice().sort((a,b)=>a.start.localeCompare(b.start));
-  if(filter==='up')list=list.filter(b=>b.end>=todayS);
-  if(filter==='unpaid')list=list.filter(b=>!b.paid);
-  if(filter==='all')list.reverse();
-  const up=items.filter(b=>b.end>=todayS);
-  $('sum').textContent=items.length?`${up.length} tulevaa · ${items.filter(b=>!b.paid).length} maksamatta · ${items.filter(b=>b.paid).length} maksettu`:'';
-  if(!list.length){$('list').innerHTML=`<div class="empty">${filter==='unpaid'?'Kaikki varaukset on maksettu.':filter==='up'?'Ei tulevia varauksia. Mökki on vapaana!':'Ei varauksia vielä.'}</div>`;return}
-  $('list').innerHTML=list.map(b=>`<div class="row"><span class="sw${b.paid?' paid':''}"></span><div class="rmain"><div class="rname">${esc(b.name)}<span class="badge ${b.paid?'p':'u'}">${b.paid?'$ Maksettu':'Maksamatta'}</span></div><div class="rdate">${fmt(b.start)}–${fmtY(b.end)} · ${nights(b.start,b.end)} yötä${b.guests?' · '+esc(b.guests)+' hlö':''}</div>${b.note?`<div class="rnote">${esc(b.note)}</div>`:''}</div><div class="ract"><button data-pay="${esc(b.id)}">${b.paid?'Peru maksu':'$ Merkitse maksetuksi'}</button><button data-edit="${esc(b.id)}">Muokkaa</button><button class="danger" data-del="${esc(b.id)}">${armed===b.id?'Vahvista poisto':'Poista'}</button></div></div>`).join('');
+  const list=items.filter(b=>b.end>=todayS).sort((a,b)=>a.start.localeCompare(b.start));
+  $('sum').textContent=list.length?`${list.length} tulevaa varausta${list.some(b=>b.paid)?' · '+list.filter(b=>b.paid).length+' maksullista':''}`:'';
+  if(!list.length){$('list').innerHTML='<div class="empty">Ei tulevia varauksia. Mökki on vapaana!</div>';return}
+  $('list').innerHTML=list.map(b=>`<div class="row"><span class="sw${b.paid?' paid':''}"></span><div class="rmain"><div class="rname">${esc(b.name)}${b.paid?'<span class="badge p">$ Maksullinen</span>':''}</div><div class="rdate">${dmy(b.start)} – ${dmy(b.end)} · ${span(b.start,b.end)}${b.guests?' · '+esc(b.guests)+' hlö':''}</div>${b.note?`<div class="rnote">${esc(b.note)}</div>`:''}</div><div class="ract"><button data-edit="${esc(b.id)}">Muokkaa</button><button class="danger" data-del="${esc(b.id)}">${armed===b.id?'Vahvista poisto':'Poista'}</button></div></div>`).join('');
 }
 function render(){renderCal();renderList()}
 
 function goMonth(d){view=new Date(d.getFullYear(),d.getMonth(),1)}
 function startEdit(id){
   const b=items.find(x=>x.id===id);if(!b)return;
-  editId=b.id;$('name').value=b.name;$('start').value=b.start;$('end').value=b.end;$('guests').value=b.guests||1;$('note').value=b.note||'';$('paid').checked=!!b.paid;
+  editId=b.id;$('name').value=b.name;$('start').value=dmy(b.start);$('end').value=dmy(b.end);$('guests').value=b.guests||1;$('note').value=b.note||'';$('paid').checked=!!b.paid;
   $('fh').textContent='Muokkaa varausta';$('save').textContent='Tallenna muutokset';$('ebtns').hidden=false;$('fpanel').classList.add('editing');armed=null;msg('');
   goMonth(parse(b.start));render();
   $('fpanel').scrollIntoView({behavior:'smooth',block:'start'});$('name').focus({preventScroll:true});
@@ -291,8 +287,8 @@ async function remove(id){
 $('grid').addEventListener('click',ev=>{
   const ch=ev.target.closest('.chip');if(ch){ev.stopPropagation();startEdit(ch.dataset.id);return}
   const c=ev.target.closest('.day');if(!c)return;const k=c.dataset.d;
-  if(pick===0||($('start').value&&k<=$('start').value)){$('start').value=k;$('end').value='';pick=1}
-  else{$('end').value=k;pick=0}
+  if(pick===0||(S()&&k<S())){$('start').value=dmy(k);$('end').value='';pick=1}
+  else{$('end').value=dmy(k);pick=0}
   renderCal();if(!editId)$('name').focus({preventScroll:true});
 });
 $('grid').addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();ev.target.click()}});
@@ -302,17 +298,18 @@ $('vYear').onclick=()=>{mode='year';renderCal()};
 $('prev').onclick=()=>{mode==='month'?view.setMonth(view.getMonth()-1):view.setFullYear(view.getFullYear()-1);renderCal()};
 $('next').onclick=()=>{mode==='month'?view.setMonth(view.getMonth()+1):view.setFullYear(view.getFullYear()+1);renderCal()};
 $('todayBtn').onclick=()=>{goMonth(new Date());renderCal()};
-$('start').onchange=$('end').onchange=()=>{const s=$('start').value;if(s)goMonth(parse(s));renderCal()};
+$('start').onchange=$('end').onchange=ev=>{const v=fromDmy(ev.target.value);if(v){ev.target.value=dmy(v);goMonth(parse(v))}renderCal()};
 
 // Lomake
 $('cancel').onclick=()=>{resetForm();msg('')};
 $('fdel').onclick=()=>{if(!editId)return;if($('fdel').textContent!=='Vahvista poisto'){$('fdel').textContent='Vahvista poisto';setTimeout(()=>{$('fdel').textContent='Poista varaus'},4000);return}remove(editId)};
 $('form').addEventListener('submit',async ev=>{
   ev.preventDefault();
-  const b={name:$('name').value.trim(),start:$('start').value,end:$('end').value,guests:Math.max(1,parseInt($('guests').value)||1),note:$('note').value.trim(),paid:$('paid').checked};
-  if(!b.name||!b.start||!b.end)return msg('Täytä nimi, tulopäivä ja lähtöpäivä.','err');
-  if(b.end<=b.start)return msg('Lähtöpäivän pitää olla tulopäivän jälkeen.','err');
-  const clash=items.find(x=>x.id!==editId&&b.start<x.end&&x.start<b.end);
+  const b={name:$('name').value.trim(),start:S(),end:E(),guests:Math.max(1,parseInt($('guests').value)||1),note:$('note').value.trim(),paid:$('paid').checked};
+  if(!b.name)return msg('Kirjoita nimi.','err');
+  if(!b.start||!b.end)return msg('Anna päivät muodossa pp/kk/vvvv, esim. 15/12/2026.','err');
+  if(b.end<b.start)return msg('Lähtöpäivä ei voi olla ennen tulopäivää.','err');
+  const clash=items.find(x=>x.id!==editId&&b.start<=x.end&&x.start<=b.end);
   if(clash)return msg(`Päällekkäin: ${clash.name} on varannut ${fmt(clash.start)}–${fmtY(clash.end)}.`,'err');
   const id=editId||('v'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
   const wasEdit=!!editId;
@@ -323,13 +320,9 @@ $('form').addEventListener('submit',async ev=>{
 });
 
 // Lista
-document.querySelector('.tabs').addEventListener('click',ev=>{const t=ev.target.closest('[data-f]');if(!t)return;filter=t.dataset.f;document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-pressed',x===t));renderList()});
 $('list').addEventListener('click',async ev=>{
-  const ed=ev.target.closest('[data-edit]'),dl=ev.target.closest('[data-del]'),py=ev.target.closest('[data-pay]');
+  const ed=ev.target.closest('[data-edit]'),dl=ev.target.closest('[data-del]');
   if(ed){startEdit(ed.dataset.edit);return}
-  if(py){const b=items.find(x=>x.id===py.dataset.pay);if(!b)return;py.disabled=true;
-    try{await api({action:'save',...b,paid:!b.paid});msg(b.paid?`${b.name}: maksu peruttu.`:`${b.name}: merkitty maksetuksi.`,'ok')}
-    catch(e){msg('Päivitys epäonnistui: '+e.message,'err');py.disabled=false}return}
   if(dl){const id=dl.dataset.del;if(armed!==id){armed=id;renderList();setTimeout(()=>{if(armed===id){armed=null;renderList()}},4000);return}
     armed=null;dl.disabled=true;remove(id)}
 });
