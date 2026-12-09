@@ -64,6 +64,10 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.chip:focus-visi
 .chip.paid{background:var(--paid)}
 .chip.cont{color:transparent}
 .more{font-size:13px;color:var(--mut);padding-left:3px}
+.hol .num>span:first-child{color:var(--red)}
+.hn{font-size:13px;line-height:1.2;color:var(--red);padding-left:3px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mini .md.h{color:var(--red);font-weight:800}
+.mini .md.b.h,.mini .md.p.h{color:#fff;text-decoration:underline}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut);margin:12px 4px 0;align-items:center}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px}
 .year{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
@@ -78,7 +82,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.chip:focus-visi
 .mini .md.t{outline:2px solid var(--lake);outline-offset:-2px}
 .mini .md.w{color:var(--mut)}
 .mini .cnt{font-size:13px;color:var(--mut);margin-top:6px}
-@media(max-width:600px){.day{min-height:64px;padding:3px 2px}.chip{padding:0;height:9px;color:transparent!important;font-size:0}.num{font-size:13px}.calbar h2{font-size:20px;width:100%}.calbar button{padding:0 11px}}
+@media(max-width:600px){.hn{font-size:0;height:4px;background:var(--red);border-radius:2px;margin:0 3px;opacity:.6}.day{min-height:64px;padding:3px 2px}.chip{padding:0;height:9px;color:transparent!important;font-size:0}.num{font-size:13px}.calbar h2{font-size:20px;width:100%}.calbar button{padding:0 11px}}
 </style>
 <section class="cal" aria-label="Kalenteri">
   <div class="calbar">
@@ -96,6 +100,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.chip:focus-visi
   <div class="legend">
     <span><i style="background:var(--unpaid)"></i>Varattu</span>
     <span><i style="background:var(--paid)"></i>$ Maksullinen vieras</span>
+    <span><b style="color:var(--red)">Punainen</b> = juhlapyhä</span>
     <span id="hint">Napauta päivää: ensin tulopäivä, sitten lähtöpäivä. Napauta varausta muokataksesi sitä.</span>
   </div>
 </section>
@@ -192,6 +197,26 @@ const MONTHS=['tammikuu','helmikuu','maaliskuu','huhtikuu','toukokuu','kesäkuu'
 const WD=['ma','ti','ke','to','pe','la','su'];
 
 const todayS=ymd(new Date());
+// Juhlapyhät
+const hmode='fi';
+function easter(y){const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;return new Date(y,mo-1,da)}
+const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const firstWd=(y,m,wd,from)=>{let d=new Date(y,m,from);while(d.getDay()!==wd)d.setDate(d.getDate()+1);return d};
+const nthWd=(y,m,wd,n)=>addD(firstWd(y,m,wd,1),7*(n-1));
+const lastWd=(y,m,wd)=>{let d=new Date(y,m+1,0);while(d.getDay()!==wd)d.setDate(d.getDate()-1);return d};
+const hcache={};
+function holidays(y){
+  if(hcache[y])return hcache[y];const H={};const put=(d,n)=>{const k=ymd(d);H[k]=H[k]?H[k]+' / '+n:n};
+  if(hmode==='fi'||hmode==='both'){const e=easter(y);
+    put(new Date(y,0,1),'Uudenvuodenpäivä');put(new Date(y,0,6),'Loppiainen');put(addD(e,-2),'Pitkäperjantai');put(e,'Pääsiäispäivä');put(addD(e,1),'2. pääsiäispäivä');
+    put(new Date(y,4,1),'Vappu');put(addD(e,39),'Helatorstai');put(addD(e,49),'Helluntai');put(firstWd(y,5,5,19),'Juhannusaatto');put(firstWd(y,5,6,20),'Juhannuspäivä');
+    put(firstWd(y,9,6,31),'Pyhäinpäivä');put(new Date(y,11,6),'Itsenäisyyspäivä');put(new Date(y,11,24),'Jouluaatto');put(new Date(y,11,25),'Joulupäivä');put(new Date(y,11,26),'Tapaninpäivä');}
+  if(hmode==='us'||hmode==='both'){
+    put(new Date(y,0,1),"New Year's Day");put(nthWd(y,0,1,3),'MLK Day');put(nthWd(y,1,1,3),"Presidents' Day");put(lastWd(y,4,1),'Memorial Day');put(new Date(y,5,19),'Juneteenth');
+    put(new Date(y,6,4),'Independence Day');put(nthWd(y,8,1,1),'Labor Day');put(nthWd(y,9,1,2),'Columbus Day');put(new Date(y,10,11),'Veterans Day');put(nthWd(y,10,4,4),'Thanksgiving');put(new Date(y,11,25),'Christmas Day');}
+  return hcache[y]=H;
+}
+const holOf=k=>holidays(+k.slice(0,4))[k]||'';
 let view=new Date();view.setDate(1);
 let mode='month';
 let items=[];let editId=null;let pick=0;let armed=null;let busy=false;
@@ -211,7 +236,8 @@ function renderMonth(){
     const on=onDay(k);
     const sel=s&&(e?(k>=s&&k<=e):k===s);
     const chips=on.slice(0,3).map(b=>{const lead=b.start===k||i%7===0;return `<div class="chip${b.paid?' paid':''}${lead?'':' cont'}" data-id="${esc(b.id)}" tabindex="0" role="button" title="${esc(b.name)} ${fmt(b.start)}–${fmt(b.end)}${b.paid?' (maksullinen)':''}">${b.paid?'$ ':''}${esc(b.name)}</div>`}).join('');
-    h+=`<div class="day${d.getMonth()!==view.getMonth()?' out':''}${k===todayS?' today':''}${sel?' sel':''}" data-d="${k}" role="button" tabindex="0" aria-label="${d.getDate()}. ${MONTHS[d.getMonth()]}${on.length?', varattu: '+esc(on.map(b=>b.name).join(', ')):''}"><span class="num">${d.getDate()}${on.some(b=>b.paid)?'<span class="usd">$</span>':''}</span>${chips}${on.length>3?`<span class="more">+${on.length-3}</span>`:''}</div>`;
+    const hol=holOf(k);
+    h+=`<div class="day${hol?' hol':''}${d.getMonth()!==view.getMonth()?' out':''}${k===todayS?' today':''}${sel?' sel':''}" data-d="${k}" role="button" tabindex="0" aria-label="${d.getDate()}. ${MONTHS[d.getMonth()]}${hol?', '+esc(hol):''}${on.length?', varattu: '+esc(on.map(b=>b.name).join(', ')):''}"><span class="num"><span>${d.getDate()}</span>${on.some(b=>b.paid)?'<span class="usd">$</span>':''}</span>${hol?`<span class="hn" title="${esc(hol)}">${esc(hol)}</span>`:''}${chips}${on.length>3?`<span class="more">+${on.length-3}</span>`:''}</div>`;
   }
   $('grid').innerHTML=h;
 }
@@ -226,7 +252,7 @@ function renderYear(){
     for(let d=1;d<=dim;d++){const k=ymd(new Date(y,m,d));const on=onDay(k);
       if(on.length){booked++;on.forEach(b=>names.add(b.name))}
       const cls=on.length?(on.every(b=>b.paid)?' p':' b'):'';
-      cells+=`<span class="md${cls}${k===todayS?' t':''}" title="${on.length?esc(on.map(b=>(b.paid?'$ ':'')+b.name).join(', ')):''}">${d}</span>`}
+      const hol=holOf(k);cells+=`<span class="md${cls}${hol?' h':''}${k===todayS?' t':''}" title="${esc([hol,...on.map(b=>(b.paid?'$ ':'')+b.name)].filter(Boolean).join(', '))}">${d}</span>`}
     h+=`<button class="mini" data-m="${m}" aria-label="Avaa ${MONTHS[m]} ${y}"><h3 class="cap">${MONTHS[m]}</h3><div class="mg">${cells}</div><div class="cnt">${booked?`${booked} varattua yötä · ${esc([...names].slice(0,3).join(', '))}${names.size>3?'…':''}`:'Vapaa'}</div></button>`;
   }
   $('yearView').innerHTML=h;
