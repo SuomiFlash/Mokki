@@ -38,6 +38,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.chip:focus-visi
 .logo{width:clamp(56px,9vw,84px);height:auto;flex:none;border-radius:16px;box-shadow:0 8px 20px -10px rgba(0,0,0,.4)}
 .status{font-size:14px;color:var(--mut);display:flex;align-items:center;gap:8px}
 .dot{width:9px;height:9px;border-radius:50%;background:#c9a227}
+.hright{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.guide{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;background:var(--pine);color:light-dark(#fff,#0f1713);font-weight:700;text-decoration:none}
+@media(max-width:600px){.hright{align-items:flex-start}}
 .dot.ok{background:#2e9d5b}.dot.bad{background:var(--red)}
 </style>
 <header class="top">
@@ -48,7 +51,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,.chip:focus-visi
     <p class="sub">Merkitse mökkivuorosi. Kaikki linkin saaneet näkevät ja voivat lisätä varauksia – ilman kirjautumista.</p>
   </div>
   </div>
-  <div class="status"><span class="dot" id="dot"></span><span id="stat">Yhdistetään…</span></div>
+  <div class="hright"><a class="guide" href="https://suomiflash.github.io/mokki-opas/" target="_blank" rel="noopener">Mökin käyttö →</a><div class="status"><span class="dot" id="dot"></span><span id="stat">Yhdistetään…</span></div></div>
 </header>
 
 <style>
